@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>星に秘められた言葉</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+JP&display=swap');
+
+body, html {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  font-family: 'Noto Serif JP', serif;
+  overflow: hidden;
+  background: #050a28;
+  color: #fff;
+}
+
+.container {
+  position: relative;
+  z-index: 2;
+  max-width: 480px;
+  width: 90%;
+  margin: auto;
+  text-align: center;
+  top: 35%;
+  transform: translateY(-35%);
+  opacity: 0;
+  transition: opacity 0.8s ease;
+}
+
+.container.show { opacity: 1; }
+
+h2 { font-size: 5vw; color: #ffd700; margin-bottom: 15px; text-shadow: 0 0 8px #ffd700; }
+p { font-size: 4vw; line-height: 1.6; margin-bottom: 30px; word-break: break-word; text-shadow: 0 0 6px rgba(255,255,255,0.7); }
+
+.buttons { display: flex; justify-content: space-between; }
+button {
+  flex: 1;
+  margin: 0 5px;
+  background: rgba(255,255,255,0.25);
+  color: #fff;
+  border: 1px solid #fff;
+  padding: 12px 0;
+  border-radius: 15px;
+  cursor: pointer;
+  font-size: 4vw;
+  transition: 0.3s;
+}
+button:hover { background: rgba(255,255,255,0.45); }
+
+#starCanvas { position: fixed; top:0; left:0; z-index:1; width:100%; height:100%; }
+</style>
+</head>
+<body>
+
+<canvas id="starCanvas"></canvas>
+
+<div class="container" id="container">
+  <h2 id="title"></h2>
+  <p id="content"></p>
+  <div class="buttons">
+    <button id="prevBtn" onclick="prevPage()">もどる</button>
+    <button id="nextBtn" onclick="nextPage()">すすむ</button>
+  </div>
+</div>
+
+<script>
+// -----------------------------
+// ページ内容
+// -----------------------------
+const pages = [
+  {title: "", content: "星は好きですか？<br>今日はあなたに星に交えた思いを伝えます。"}, // 新しい最初のページ
+  {title: "カノープス", content: "毎晩見える星ではありません。\n真っ暗な夜のなか、毎日毎日探しても見つからず\n疲れ切ったなかにやっとそれが見えた時\nあなたは何を思いますか？\n感動と感謝が押し寄せる中で\n「ありがとう」\nと思う、そんな星です。"}, 
+  {title: "アンタレス", content: "夏の夜空の中心にある星。\n強く光りながら、決して急がない。\n月の近くを通り、夜が短い季節でもちゃんと\n見上げればそこにあるとわかる光です。\n凍りついた心もほっこりと動かしてくれる\n赤い感情的な星です。"}, 
+  {title: "ポラリス（北極星）", content: "ほとんど動かない星です。\nだからこそ、進むと決めた人だけが\nこの星を目印にします。\n迷いを終わらせる、決意の象徴となる星です。"}, 
+  {title: "アークトゥルス", content: "季節が変わるとき、最初に現れる星があります。\n決意の先になにかを変えたいのなら、その決意はきちんと言葉にしたいですよね。"}, 
+  {title: "", content: "そんなことを思う日々です。"}, 
+  {title: "いつもありがとう、那月さん", content: ""},
+  {title: "", content: "決意はちゃんと自分の言葉で伝えるね"} // 最終ページ
+];
+
+let currentPage = 0;
+const container = document.getElementById("container");
+const prevBtn = document.getElementById("prevBtn");
+const nextBtn = document.getElementById("nextBtn");
+
+function showPage(index){
+  container.classList.remove("show");
+  setTimeout(()=>{
+    document.getElementById("title").innerHTML = pages[index].title;
+    document.getElementById("content").innerHTML = pages[index].content.replace(/\n/g,"<br>");
+    prevBtn.style.display = index===0 ? "none" : "block";
+    nextBtn.style.display = index===pages.length-1 ? "none" : "block";
+
+    moonTargetColorProgress = index/(pages.length-1);
+    shootingStarMax = 1 + index*2;
+
+    currentPage = index;
+    initStars();
+    container.classList.add("show");
+  },300);
+}
+
+function nextPage(){ if(currentPage < pages.length-1){ showPage(currentPage+1); } }
+function prevPage(){ if(currentPage > 0){ showPage(currentPage-1); } }
+
+showPage(currentPage);
+
+// -----------------------------
+// 星空＋星座描画
+// -----------------------------
+const canvas = document.getElementById('starCanvas');
+const ctx = canvas.getContext('2d');
+let w = canvas.width = window.innerWidth;
+let h = canvas.height = window.innerHeight;
+window.addEventListener('resize', ()=>{ w=canvas.width=window.innerWidth; h=canvas.height=window.innerHeight; initStars(); });
+
+let stars = [];
+const shootingStars = [];
+let gradientOffset = 0;
+let shootingStarMax = 2;
+let moonColorProgress = 0;
+let moonTargetColorProgress = 0;
+
+function random(min,max){ return Math.random()*(max-min)+min; }
+
+// 星座データ（文字やボタンと被らないよう上下に配置）
+const constellations = [
+  [], // 新規ページは星座なし
+  [{x: w*0.2,y: h*0.2},{x: w*0.35,y:h*0.25},{x:w*0.5,y:h*0.15}], // カノープス
+  [{x: w*0.15,y:h*0.15},{x:w*0.3,y:h*0.2},{x:w*0.45,y:h*0.15},{x:w*0.6,y:h*0.18},{x:w*0.75,y:h*0.15}], // アンタレス
+  [
+    {x:w*0.35,y:h*0.75},{x:w*0.45,y:h*0.75},{x:w*0.55,y:h*0.75},{x:w*0.65,y:h*0.75}, // 北斗七星柄
+    {x:w*0.65,y:h*0.65},{x:w*0.55,y:h*0.6},{x:w*0.45,y:h*0.62} // ひしゃく部分
+  ],
+  [{x:w*0.55,y:h*0.65},{x:w*0.65,y:h*0.75},{x:w*0.75,y:h*0.7},{x:w*0.85,y:h*0.78}], // アークトゥルス
+  [],[],[],[]
+];
+
+function initStars(){
+  stars = [];
+  const pageStars = constellations[currentPage] || [];
+  // 背景星
+  for(let i=0;i<60;i++){
+    let star = {x:random(0,w),y:random(0,h),radius:Math.random()<0.2?random(2,4):random(0.5,1.5),type:Math.random()<0.2?'blue':'white',blinkOffset:Math.random()*5,blinkDuration:5000+Math.random()*2000};
+    stars.push(star);
+  }
+  // 星座星（固定）
+  pageStars.forEach(s=>{
+    stars.push({x:s.x,y:s.y,radius:3,type:'white',blinkOffset:0,blinkDuration:5000});
+  });
+}
+
+function createShootingStar(){
+  if(shootingStars.length >= shootingStarMax) return;
+  shootingStars.push({x:random(0,w/2),y:random(0,h/2),length:random(80,150),speed:random(8,15),angle:random(Math.PI/7, Math.PI/5)});
+}
+
+function drawMoon(){
+  moonColorProgress += (moonTargetColorProgress - moonColorProgress) * 0.02;
+  const moonX = w*0.8, moonY = h*0.2, moonR=30;
+  const r = 238 + (255-238)*moonColorProgress;
+  const g = 242 + (210-242)*moonColorProgress;
+  const b = 245 - 80*moonColorProgress;
+  const moonColor = `rgb(${Math.round(r)},${Math.round(g)},${Math.round(b)})`;
+
+  const grad = ctx.createRadialGradient(moonX,moonY,moonR*0.2, moonX,moonY,moonR);
+  grad.addColorStop(0, moonColor);
+  grad.addColorStop(1, 'rgba(255,255,255,0.05)');
+  ctx.beginPath();
+  ctx.arc(moonX,moonY,moonR,0,Math.PI*2);
+  ctx.fillStyle = grad;
+  ctx.fill();
+}
+
+// 星座線描画
+function drawConstellation(){
+  const pageStars = constellations[currentPage] || [];
+  if(pageStars.length<2) return;
+  ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  for(let i=0;i<pageStars.length-1;i++){
+    ctx.moveTo(pageStars[i].x,pageStars[i].y);
+    ctx.lineTo(pageStars[i+1].x,pageStars[i+1].y);
+  }
+  ctx.stroke();
+}
+
+let lastTime = performance.now();
+function draw(time){
+  ctx.clearRect(0,0,w,h);
+
+  gradientOffset += 0.01;
+  const gradient = ctx.createRadialGradient(w/2 + Math.sin(gradientOffset)*50,h/2 + Math.cos(gradientOffset)*50,0,w/2,h/2,w/2);
+  gradient.addColorStop(0,'rgba(200,220,255,0.02)');
+  gradient.addColorStop(1,'rgba(5,10,40,0.9)');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0,0,w,h);
+
+  drawMoon();
+
+  const deltaTime = time-lastTime;
+  lastTime = time;
+  stars.forEach(s=>{
+    const phase = (time + s.blinkOffset*1000)/s.blinkDuration*Math.PI*2;
+    const alpha = 0.5 + Math.sin(phase)*0.25;
+
+    ctx.beginPath();
+    ctx.arc(s.x,s.y,s.radius,0,Math.PI*2);
+    ctx.fillStyle = s.type==='blue'?`rgba(200,220,255,${alpha})`:`rgba(255,255,255,${alpha})`;
+    ctx.fill();
+  });
+
+  drawConstellation();
+
+  shootingStars.forEach((s,i)=>{
+    const grad = ctx.createLinearGradient(s.x,s.y,s.x+s.length*Math.cos(s.angle),s.y+s.length*Math.sin(s.angle));
+    grad.addColorStop(0,'rgba(255,255,255,1)');
+    grad.addColorStop(1,'rgba(220,240,255,0.3)');
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(s.x,s.y);
+    ctx.lineTo(s.x + s.length*Math.cos(s.angle), s.y + s.length*Math.sin(s.angle));
+    ctx.stroke();
+
+    s.x += s.speed*Math.cos(s.angle);
+    s.y += s.speed*Math.sin(s.angle);
+
+    if(s.x>w||s.y>h) shootingStars.splice(i,1);
+  });
+
+  if(Math.random()<0.02) createShootingStar();
+
+  requestAnimationFrame(draw);
+}
+
+draw();
+</script>
+</body>
+</html>
+
